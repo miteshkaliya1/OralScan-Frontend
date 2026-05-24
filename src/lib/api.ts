@@ -50,6 +50,27 @@ export function setStoredToken(token: string | null): void {
   else localStorage.setItem(TOKEN_KEY, token);
 }
 
+export type ApiErrorDetails = {
+  formErrors?: string[];
+  fieldErrors?: Record<string, string[] | string>;
+} | null;
+
+export class ApiError extends Error {
+  status: number;
+  details: ApiErrorDetails;
+
+  constructor(message: string, status: number, details: ApiErrorDetails = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
 async function request<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
   const authToken = token ?? getStoredToken();
   const headers = new Headers(init.headers || {});
@@ -69,7 +90,8 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string |
   const payload = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
-    throw new Error(payload?.message || `Request failed (${response.status})`);
+    const message = payload?.message || `Request failed (${response.status})`;
+    throw new ApiError(message, response.status, payload?.details ?? null);
   }
   return payload as T;
 }
